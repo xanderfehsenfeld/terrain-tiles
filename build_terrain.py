@@ -54,7 +54,7 @@ gdal.UseExceptions()
 # ----------------------------------------------------------------------------
 
 # Same area as the vector basemap tiles (openmap-tiles-demo metadata.json)
-BOUNDS = (-129.08, 45.11, -118.48, 52.02)  # west, south, east, north
+BOUNDS = (-129.08, 43.5, -118.48, 52.02)  # west, south, east, north
 
 MIN_ZOOM = 5
 BASE_ZOOM = 11  # highest zoom built for the whole area
@@ -93,6 +93,11 @@ MRDEM_URL = (
 # `water` polygons with class `ocean` are the coastline of record.
 BASEMAP_URL = "https://xanderfehsenfeld.github.io/openmap-tiles-demo/{z}/{x}/{y}.pbf"
 BASEMAP_MAX_ZOOM = 13
+# To build from basemap tiles that are not published yet, set the environment
+# variable BASEMAP_DIR to a local directory laid out the same way
+# ({z}/{x}/{y}.pbf). It is then read instead of the address above, and
+# build/basemap is not used.
+BASEMAP_DIR = os.environ.get("BASEMAP_DIR")
 
 # NOAA NCEI's mosaic of its coastal DEMs. One raster (or group of rasters) is
 # requested at a time with a LockRaster mosaic rule, so that we do the
@@ -118,6 +123,8 @@ BATHY_SOURCES = [
     ("taholah", "Name = 'taholah_wa_1_3s'", 12, MHW),
     ("porttownsend", "Name = 'port_townsend_wa_1-3_arc-second_navd88'", 12, 0.0),
     ("astoria", "Name = 'astoria_mhw'", 12, MHW),
+    ("portorford", "Name = 'port_orford_or'", 12, MHW),
+    ("centralor", "Name = 'central_oregon_13_navd88_2015'", 12, 0.0),
     ("garibaldi", "Name = 'garibaldi_or_13_navd88_v2'", 12, 0.0),
     ("pugetsound", "Name = 'pugetsound_navd88'", 12, 0.0),
     ("juandefuca", "Name = 'strait_of_juan_de_fuca_13_navd88_2015'", 12, 0.0),
@@ -137,7 +144,10 @@ DETAIL_REGIONS = {
     "Northern Strait of Georgia": (-125.4, 49.4, -122.8, 50.2),
     "Willapa Bay, Grays Harbor, Columbia River mouth": (-124.3, 46.1, -123.6, 47.1),
     "Outer Washington coast": (-124.85, 47.1, -124.0, 48.45),
+    "Central Oregon coast: Siletz Bay, Yaquina Bay, Alsea Bay": (-124.2, 44.3, -123.8, 45.0),
 }  # fmt: skip
+# Regions that stop at zoom 12
+DETAIL12_ONLY = {"Central Oregon coast: Siletz Bay, Yaquina Bay, Alsea Bay"}
 # Zoom 13 exists only on the United States side, where the land source (3DEP,
 # ~10 m) has that much detail; Canada's MRDEM is 30 m, which zoom 12 already
 # oversamples. A rough outline of the US side of the boundary through the
@@ -336,6 +346,9 @@ def cached_get(url: str, path: Path) -> bytes | None:
 
 
 def basemap_tile(z: int, x: int, y: int) -> bytes | None:
+    if BASEMAP_DIR:
+        path = Path(BASEMAP_DIR) / str(z) / str(x) / f"{y}.pbf"
+        return (path.read_bytes() or None) if path.exists() else None
     return cached_get(
         BASEMAP_URL.format(z=z, x=x, y=y), BUILD / "basemap" / str(z) / str(x) / f"{y}.pbf"
     )
@@ -580,15 +593,18 @@ def step_plan() -> None:
     """build/plan.json: detail11 = zoom-11 tiles whose four zoom-12 children
     exist; detail12 = zoom-12 tiles whose four zoom-13 children exist."""
     index = json.loads((BUILD / "mask_index.json").read_text())
-    detail11 = []
+    detail11, to13 = [], set()
     for key, kind in index.items():
         x, y = map(int, key.split("/"))
         w, s, e, n = tile_lnglat_bounds(BASE_ZOOM, x, y)
-        if kind == "shore" and any(
-            w < re and e > rw and s < rn and n > rs
-            for rw, rs, re, rn in DETAIL_REGIONS.values()
-        ):
+        regions = [
+            name for name, (rw, rs, re, rn) in DETAIL_REGIONS.items()
+            if w < re and e > rw and s < rn and n > rs
+        ]  # fmt: skip
+        if kind == "shore" and regions:
             detail11.append((x, y))
+            if any(name not in DETAIL12_ONLY for name in regions):
+                to13.add((x, y))
     detail11.sort()
 
     mask_ds = gdal.Open(str(BUILD / "mask13.tif"))
@@ -596,6 +612,8 @@ def step_plan() -> None:
     margin = round(DETAIL13_MARGIN_M / ground_m_per_px(13))
     detail12 = []
     for x, y in detail11:
+        if (x, y) not in to13:
+            continue
         for cx, cy in [(2 * x + i, 2 * y + j) for j in (0, 1) for i in (0, 1)]:
             w, s, e, n = tile_lnglat_bounds(12, cx, cy)
             if not point_in_polygon((w + e) / 2, (s + n) / 2, US_SIDE):
@@ -1270,7 +1288,7 @@ ATTRIBUTION = [
         "name": "NOAA National Centers for Environmental Information: coastal digital "
         "elevation models (CUDEM 1/9 arc-second tiles; Puget Sound, Port Townsend, "
         "Strait of Juan de Fuca, San Juan Islands, Central Washington, La Push, Taholah, "
-        "Astoria, Garibaldi, Port Alberni and Barkley Sound DEMs; British Columbia 3 "
+        "Astoria, Garibaldi, Central Oregon, Port Orford, Port Alberni and Barkley Sound DEMs; British Columbia 3 "
         "arc-second bathymetric DEM)",
         "url": "https://www.ncei.noaa.gov/products/coastal-elevation-models",
         "licence": "Not subject to copyright protection within the United States. "
@@ -1419,7 +1437,7 @@ def write_manifest(out: Path, classes: dict[int, dict[tuple[int, int], str]], si
         "detail": {
             "regions": {k: list(v) for k, v in DETAIL_REGIONS.items()},
             "note": "zoom 12 in these regions along the salt-water shore; zoom 13 on the "
-            "United States side only",
+            "United States side only, and not on the central Oregon coast",
         },
         "index": {
             "legend": {

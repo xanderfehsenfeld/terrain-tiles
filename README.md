@@ -9,12 +9,14 @@ https://<owner>.github.io/terrain-tiles/{z}/{x}/{y}.png
 https://<owner>.github.io/terrain-tiles/manifest.json
 ```
 
-- Area: the same bounds as the vector basemap, -129.08, 45.11 to -118.48, 52.02.
+- Area: the same bounds as the vector basemap, -129.08, 43.5 to -118.48, 52.02.
 - Zooms 5-11 everywhere (about 51 m per pixel on the ground at zoom 11).
 - Zooms 12 and 13 (about 26 m and 13 m) only along the salt-water shore of
   Puget Sound, Hood Canal, the Strait of Juan de Fuca, the San Juan and Gulf
   Islands, the Strait of Georgia, Willapa Bay, Grays Harbor, the Columbia River
   mouth and the outer Washington coast. Zoom 13 only on the United States side.
+  Zoom 12 alone on the central Oregon coast from Siletz Bay to Alsea Bay
+  (44.3 to 45.0 N), Yaquina Bay included.
 - Bare earth on land, real depths under the sea.
 - `manifest.json` lists which tiles exist, so a client never has to ask for one
   that is not there.
@@ -48,7 +50,7 @@ replaced by its nearest existing ancestor:
 | 5-9 | every tile that touches the bounds |
 | 10-11 | the children of every tile that is not open ocean (open ocean: nothing but sea in the tile and in the eight around it) |
 | 12 | the four children of each zoom-11 tile that contains salt-water shoreline in the detail regions |
-| 13 | the four children of each of those zoom-12 tiles that has shoreline in it or within 1 km, on the United States side |
+| 13 | the four children of each of those zoom-12 tiles that has shoreline in it or within 1 km, on the United States side and not in the central Oregon region |
 
 Zoom 13 stops at the border because the Canadian land source (MRDEM) is 30 m:
 zoom 12 (26 m) already shows all of it, and zoom 13 would be four times the
@@ -68,7 +70,7 @@ cleaning step is local, so neighbouring tiles continue each other exactly.
 
 ## manifest.json
 
-About 18 kB. Fields:
+About 20 kB. Fields:
 
 | Field | Meaning |
 |---|---|
@@ -87,7 +89,7 @@ About 18 kB. Fields:
 `index.zooms["11"]` (one entry per zoom) is a grid of characters:
 
 ```json
-{ "x": 289, "y": 676, "w": 61, "h": 60, "rows": ["LLSW..", "..."] }
+{ "x": 289, "y": 676, "w": 61, "h": 73, "rows": ["LLSW..", "..."] }
 ```
 
 `rows[j][i]` describes tile `(x + i, y + j)`:
@@ -143,19 +145,21 @@ the list across 2.5 km:
 | Taholah 1/3 arc-second, 2009 (`taholah_wa_1_3s`) | outer coast | ~10 m | mean high water, +2.3 m |
 | Port Townsend 1/3 arc-second, 2011 (`port_townsend_wa_1-3_arc-second_navd88`) | eastern Strait of Juan de Fuca, Admiralty Inlet | ~10 m | NAVD 88 |
 | Astoria V2 1/3 arc-second (`astoria_mhw`) | Columbia River mouth, Willapa Bay | ~10 m | mean high water, +2.3 m |
+| Port Orford 1/3 arc-second, 2008 (`port_orford_or`) | Oregon coast south of 43.7 N | ~10 m | mean high water, +2.3 m |
+| Central Oregon Coast 1/3 arc-second, 2015 (`central_oregon_13_navd88_2015`) | Oregon coast, 43.7 to 45.1 N | ~10 m | NAVD 88 |
 | Garibaldi 1/3 arc-second, 2nd ed., 2013 (`garibaldi_or_13_navd88_v2`) | northern Oregon coast | ~10 m | NAVD 88 |
 | Puget Sound 1/3 arc-second, 2014 (`pugetsound_navd88`) | Puget Sound, Hood Canal | ~10 m | NAVD 88 |
 | Strait of Juan de Fuca 1/3 arc-second, 2015 (`strait_of_juan_de_fuca_13_navd88_2015`) | the strait, both shores | ~10 m | NAVD 88 |
 | Central Washington Coast 1/3 arc-second, 2015 (`central_washington_13_navd88_2015`) | Grays Harbor to La Push | ~10 m | NAVD 88 |
 | Port Alberni 1/3 arc-second, 2015 (`port_alberni_13_navd88_2016`) | Alberni Inlet | ~10 m | NAVD 88 |
-| CUDEM 1/9 arc-second tiles, 2017-2025 (`ncei19_*`, 89 tiles), [doi:10.25921/ds9v-ky35](https://doi.org/10.25921/ds9v-ky35) | Puget Sound, the straits, the Washington coast | ~3 m | NAVD 88 |
+| CUDEM 1/9 arc-second tiles, 2017-2025 (`ncei19_*`, 107 tiles), [doi:10.25921/ds9v-ky35](https://doi.org/10.25921/ds9v-ky35) | Puget Sound, the straits, the Washington and Oregon coasts | ~3 m | NAVD 88 |
 
 The sea-floor sources are downloaded at zoom-12 resolution (26 m) or coarser:
 that is all a soft sea floor under semi-transparent water needs.
 
 Licences, as stated in each dataset's metadata record at
 `https://data.noaa.gov/waf/NOAA/NESDIS/NGDC/MGG/DEM/iso/xml/<id>.xml`
-(checked 2026-12-19):
+(checked 2026-12-19; Port Orford and Central Oregon Coast 2026-12-20):
 
 - NCEI coastal DEMs, CUDEM and the British Columbia DEM: "Produced by the NOAA
   National Centers for Environmental Information. Not subject to copyright
@@ -205,7 +209,7 @@ not for navigation or modelling.
 |---|---|---|
 | `mask` | Download the basemap's vector tiles (zoom 11 everywhere, zoom 13 for every zoom-11 tile that has sea in it or next to it) and rasterise the ocean polygons at zoom-13 resolution | 4 min |
 | `plan` | Choose the zoom-12 and zoom-13 tiles | seconds |
-| `bathy` | Download the sea-floor sources (0.8 GB) | 3 min |
+| `bathy` | Download the sea-floor sources (1.1 GB) | 3 min |
 | `land` | `build/mosaic.tif`: 3DEP + MRDEM at zoom-11 resolution for the whole area (only if missing: ~20 min); and the same sources at zoom-13 resolution for the detail tiles | 1.5 min |
 | `compose` | Per zoom, one continuous raster: blend the sea-floor sources; clean the land; apply the sea-level rule | 6 min |
 | `tiles` | Cut the tiles, write `manifest.json`, check the size | 3.5 min |
@@ -244,18 +248,19 @@ Current size:
 
 | Zoom | Tiles | inland / shore / sea | MB |
 |---|---|---|---|
-| 5 | 4 | 0 / 4 / 0 | 0.1 |
-| 6 | 4 | 0 / 4 / 0 | 0.5 |
-| 7 | 16 | 5 / 9 / 2 | 1.7 |
-| 8 | 64 | 27 / 25 / 12 | 6.3 |
-| 9 | 240 | 112 / 64 / 64 | 20.5 |
-| 10 | 754 | 473 / 177 / 104 | 59.1 |
-| 11 | 2796 | 2027 / 518 / 251 | 190.1 |
-| 12 | 984 | 195 / 682 / 107 | 43.4 |
+| 5 | 4 | 0 / 4 / 0 | 0.2 |
+| 6 | 6 | 0 / 6 / 0 | 0.6 |
+| 7 | 20 | 7 / 10 / 3 | 2.1 |
+| 8 | 80 | 35 / 27 / 18 | 7.7 |
+| 9 | 304 | 144 / 68 / 92 | 25.4 |
+| 10 | 887 | 581 / 185 / 121 | 68.9 |
+| 11 | 3256 | 2436 / 533 / 287 | 219.4 |
+| 12 | 1016 | 208 / 699 / 109 | 45.1 |
 | 13 | 1584 | 370 / 960 / 254 | 46.0 |
-| all | 6446 | | 367.6 |
+| all | 7157 | | 415.4 |
 
-The first version was 3572 tiles and 253 MB.
+The first version was 3572 tiles and 253 MB; the second, which ended at
+45.11 N, 6446 tiles and 367.6 MB.
 
 ## Rebuilding
 
@@ -271,6 +276,19 @@ python3 validate.py                             # checks, and build/previews/*.p
 A full run takes about 20 minutes with `build/mosaic.tif` in place, about 40
 without, and needs about 6 GB in `build/` (ignored by git). To start from
 nothing, delete `build/`.
+
+The coastline is read from the published basemap. To build from basemap tiles
+that are not published yet, point `BASEMAP_DIR` at a local copy laid out as
+`{z}/{x}/{y}.pbf` (for `validate.py` too):
+
+```shell
+BASEMAP_DIR=../openmap-tiles-demo python3 build_terrain.py mask plan bathy land compose tiles --force
+```
+
+Changing `BOUNDS` changes the grid that `build/mosaic.tif` and the other
+rasters are laid out on: delete `build/mosaic.tif` (and any sea-floor pieces
+in `build/bathy/` that were cut short at the old edge) and run every step with
+`--force`.
 
 `validate.py` checks that every tile on `main` still exists, that the manifest
 matches the files, that tiles equal the raster they were cut from and do not
@@ -290,5 +308,10 @@ Commit `tiles/` and push to `main`; `.github/workflows/pages.yml` publishes it.
   there are shallow and featureless where those grids do not resolve them.
 - Land that OpenStreetMap does not map (a rock, a new spit) is sea here, and
   sea it maps as land is at +0.5 m.
+- On the central Oregon coast OpenStreetMap ends the coastline at the bay
+  mouths, so Siletz Bay, Yaquina Bay (inside the jetties) and Alsea Bay are
+  not `ocean` in the basemap. By the sea-level rule they are land here, flat at
+  their water-surface height of 1-2 m, without depths. The zoom-12 tiles there
+  sharpen the outer shore and the land around the bays, not the bays' floor.
 - 3DEP has faint north-south striping in places (lidar flight lines); the light
   smoothing does not remove it.

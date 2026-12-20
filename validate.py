@@ -385,6 +385,11 @@ def check_depths() -> None:
         ("Abyssal plain at 127.5 W", (-127.6, 46.9, -127.4, 47.1), (2400, 3000)),
         ("Strait of Georgia off Nanaimo", (-123.75, 49.15, -123.45, 49.35), (300, 450)),
         ("Willapa Bay (tidal flats and channels)", (-124.05, 46.40, -123.90, 46.70), (5, 40)),
+        ("Shelf off Newport, Oregon at 124.4 W", (-124.42, 44.55, -124.38, 44.65), (60, 130)),
+        ("Continental slope off Newport at 125.2 W", (-125.22, 44.55, -125.18, 44.65), (1000, 2600)),
+        # Inside the jetties the basemap has no ocean (Yaquina Bay is land by
+        # the sea-level rule), so only the dredged entrance can be checked
+        ("Yaquina Bay entrance, between and off the jetties", (-124.095, 44.605, -124.070, 44.620), (5, 25)),
     ]
     for name, box, (lo, hi) in places:
         if box is None:
@@ -460,7 +465,11 @@ def previews() -> None:
     PREVIEWS.mkdir(parents=True, exist_ok=True)
     views = [
         # name, zoom, box, depth scale for the colour ramp
-        ("overview_z8", 8, (-129.0, 45.2, -118.6, 51.9), 1500),
+        ("overview_z8", 8, (-129.0, 43.6, -118.6, 51.9), 1500),
+        ("oregon_coast_z9", 9, (-126.0, 43.5, -123.0, 45.6), 600),
+        ("yaquina_alsea_z12", 12, (-124.15, 44.38, -123.9, 44.68), 30),
+        ("siletz_z12", 12, (-124.08, 44.85, -123.95, 44.96), 20),
+        ("seam_old_south_edge_z11", 11, (-125.2, 44.8, -123.6, 45.4), 600),
         ("salish_sea_z9", 9, (-125.5, 46.9, -122.0, 50.3), 250),
         ("puget_sound_z11", 11, (-123.2, 47.0, -122.15, 48.25), 200),
         ("san_juans_z12", 12, (-123.3, 48.38, -122.6, 48.82), 200),
